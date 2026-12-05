@@ -42,6 +42,12 @@
     if (err) el.querySelector('#lg-err').textContent = err;
   }
 
+  function banner(e) {
+    const msg = (e && (e.message || e.error_description || e.hint)) || String(e);
+    let b = document.getElementById('fw-err');
+    if (!b) { b = document.createElement('div'); b.id = 'fw-err'; b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;background:#d22f25;color:#fff;padding:12px 14px;border-radius:12px;font:600 14px/1.4 system-ui'; document.body.appendChild(b); }
+    b.textContent = 'Database-fout: ' + msg + (e && e.code ? ' (' + e.code + ')' : '');
+  }
   const byField = (rows, f) => rows.sort((a, b) => String(b.data?.[f] ?? '').localeCompare(String(a.data?.[f] ?? '')));
   async function load(coll) {
     const { data, error } = await sb.from('docs').select('id,data').eq('coll', coll);
@@ -78,7 +84,7 @@
       const api = {
         orderBy(f) { q.order = f; return api; },
         limit(n) { q.limit = n; return api; },
-        onSnapshot(fn, err) { listeners.push({ ...q, fn }); fire(coll).catch(e => err && err(e)); return () => {}; },
+        onSnapshot(fn, err) { listeners.push({ ...q, fn }); fire(coll).catch(e => { banner(e); err && err(e); }); return () => {}; },
         async add(obj) { await db.doc(coll + '/' + crypto.randomUUID()).set(obj); }
       };
       return api;

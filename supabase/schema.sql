@@ -9,6 +9,11 @@ create table if not exists public.docs (
   primary key (user_id, coll, id)
 );
 
+-- Newer Supabase projects no longer grant table access to the API roles automatically.
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on public.docs to authenticated;
+grant all on public.docs to service_role;
+
 alter table public.docs enable row level security;
 
 drop policy if exists "own docs" on public.docs;
