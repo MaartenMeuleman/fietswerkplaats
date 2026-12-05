@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fietswerkplaats</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<meta name="theme-color" content="#0e1010">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fietswerkplaats">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, a precise workshop tool for two bikes
+   IDEA a pro mechanic's service card: the bike drawn in side view, every part marked by its state
+   PICTURE large line drawing of the selected bike, coloured dots on each component (ok, soon, now, unknown)
+   COLOUR white ground, black ink, the bike's own paint (Clean Slate grey-green, Stealth black) as the field, status green/amber/red
+   TYPE Barlow Condensed 700 for titles and figures + Barlow for text
+   LAYOUT laptop: drawing left 58%, summary and next actions right; phone: title, drawing, actions, list */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1010);--ink:light-dark(#121413,#f1f2f0);--mut:light-dark(#5b615e,#a3aaa6);--line:light-dark(#e2e5e3,#272b2a);--panel:light-dark(#f3f5f4,#161918);--paint:#8b978f;--paint-ink:#ffffff;--ok:light-dark(#178a4a,#3cc47a);--warn:light-dark(#c98a00,#f0b429);--bad:light-dark(#d22f25,#ff5a4f);--unk:light-dark(#9aa19d,#6d7471)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+body[data-bike=gc]{--paint:light-dark(#2a2d2f,#454b4e)}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:-.01em;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:clamp(26px,3.4vw,34px);margin-bottom:14px}
+h3{font-size:22px}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header{border-bottom:1px solid var(--line);position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+.top{display:flex;align-items:center;gap:16px;padding-block:12px;flex-wrap:wrap}
+.brand{font-family:"Barlow Condensed";font-weight:700;font-size:22px;margin-right:auto}
+.seg{display:flex;background:var(--panel);border-radius:999px;padding:4px}
+.seg button{border:0;background:none;padding:8px 16px;border-radius:999px;cursor:pointer;font-weight:600;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+nav a{flex:none;padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--mut);font-weight:600;white-space:nowrap}
+nav a.on{color:var(--ink);background:var(--panel)}
+.hero{background:var(--paint);color:var(--paint-ink);padding-block:24px 28px}
+.herogrid{display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:880px){.herogrid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:center}}
+.hero h1{color:#fff}
+.sub{opacity:.85;margin:6px 0 0}
+.fig{position:relative;aspect-ratio:1672/941;width:100%;margin-top:8px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig .frame{fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.fig .thin{fill:none;stroke:rgba(255,255,255,.75);stroke-width:2.5;stroke-linecap:round}
+.fig .tyre{fill:none;stroke:rgba(255,255,255,.9)}
+.spot{cursor:pointer}
+.spot circle.d{stroke:#fff;stroke-width:5}
+.spot:hover circle.d,.spot:focus circle.d{stroke-width:9}
+.spot text{font:700 32px Barlow;fill:#fff;paint-order:stroke;stroke:rgba(0,0,0,.7);stroke-width:12px;stroke-linejoin:round}
+@media(max-width:640px){.spot text{display:none}}
+.card{background:rgba(255,255,255,.12);border-radius:16px;padding:18px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.kpis .num{font-size:clamp(30px,4vw,40px)}
+.kpis small{display:block;opacity:.8;font-size:13px}
+.next{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px}
+.next li{display:flex;gap:10px;align-items:center;background:rgba(0,0,0,.18);border-radius:10px;padding:10px 12px;cursor:pointer}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--unk)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+.dot.unk{background:transparent;border:2px dashed currentColor}
+.btn{border:0;border-radius:10px;padding:12px 18px;font-weight:600;cursor:pointer;min-height:44px;background:var(--ink);color:var(--bg)}
+.btn.light{background:#fff;color:#111}
+.btn.ghost{background:var(--panel);color:var(--ink)}
+.btn:focus-visible,.seg button:focus-visible,nav a:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+section.band{padding-block:clamp(24px,4vw,48px)}
+.notice{background:var(--panel);border-left:4px solid var(--warn);padding:12px 14px;border-radius:8px;margin-bottom:16px}
+.groups{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.comp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer;background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
+.comp:hover .cn{text-decoration:underline}
+.cn{font-weight:600}
+.cs{font-size:13px;color:var(--mut);grid-column:2/4}
+.cp{font-family:"Barlow Condensed";font-weight:700;font-size:20px;white-space:nowrap}
+.bar{grid-column:2/4;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok)}
+.bar i.warn{background:var(--warn)}.bar i.bad{background:var(--bad)}
+.grid2{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+.panel{background:var(--panel);border-radius:16px;padding:20px}
+label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
+.f{margin-bottom:14px}
+input,select,textarea{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;cursor:pointer;min-height:40px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.big{font-family:"Barlow Condensed";font-weight:700;font-size:clamp(48px,8vw,72px);line-height:1}
+.mut{color:var(--mut)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mut);font-size:13px}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+.check{list-style:none;padding:0;margin:0}
+.check li{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.check input{width:22px;height:22px;min-height:0;margin-top:2px;flex:none;accent-color:var(--ok)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet>div{background:var(--bg);width:min(720px,100%);max-height:88svh;overflow:auto;border-radius:20px 20px 0 0;padding:24px max(20px,env(safe-area-inset-left,0px)) calc(24px + env(safe-area-inset-bottom,0px))}
+@media(min-width:760px){.sheet{align-items:center}.sheet>div{border-radius:20px}}
+.sheet ol{padding-left:22px}.sheet li{margin-bottom:6px}
+.pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:600;background:var(--panel)}
+.st{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;cursor:pointer;font-size:14px;white-space:nowrap;min-height:36px}
+.st.besteld{border-color:var(--warn)}.st.binnen{background:var(--ok);color:#fff;border-color:var(--ok)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;z-index:30;font-weight:600}
+footer{padding-block:24px;color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.kpis{gap:8px}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .5s}}
+</style>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+#login{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px}
+#login form{width:min(380px,100%)}
+#login h2{font:700 36px "Barlow Condensed",sans-serif;margin:0 0 4px}
+#login label{display:block;font-weight:600;margin:14px 0 6px}
+#login input{width:100%;font:inherit;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+#login .btn{margin-top:18px;width:100%}
+#lg-err{color:var(--bad);min-height:1.2em;margin:10px 0 0}
+</style>
+<script src="/vendor/supabase-2.45.4.js"></script>
+<script src="/backend.js"></script>
+</head>
+<body>
+
+<header><div class="wrap">
+  <div class="top"><div class="brand">Fietswerkplaats</div>
+    <div class="seg" id="bikeSeg" role="group" aria-label="Kies fiets"></div></div>
+  <nav id="nav"></nav>
+</div></header>
+
+<main id="app"></main>
+<div id="sheetHost"></div>
+<footer><div class="wrap">Intervallen zijn startwaarden voor droog weer en worden per rit gecorrigeerd voor ondergrond, hoogtemeters en weer. Meten gaat altijd voor rekenen. Aanhaalmomenten altijd volgens de opdruk op het onderdeel of de handleiding van de fabrikant.</div></footer>
+
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>new Date().toISOString().slice(0,10);
+const days=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
+const nf=(n,d=0)=>Number(n).toLocaleString('nl-NL',{maximumFractionDigits:d,minimumFractionDigits:d});
+
+/* ---- Knowledge base (from the Onderhoudsbasis document) ---- */
+const HOW={
+ lube:{t:'Ketting reinigen en smeren',s:['Fiets in de standaard, klem op de zadelpen, nooit op het carbon frame.','Modder wegspoelen met lauw water, geen hogedrukspuit op lagers.','Ontvetter op ketting, cassette en kettingblad, borstelen en naspoelen.','Droogmaken en tien minuten laten drogen.','Eén druppel olie per rol terwijl je de crank achteruit draait. Nat in herfst en winter, droog of was in de zomer.','Vijf minuten laten intrekken, buitenkant droog vegen.','Olie en ontvetter weg van remschijven en remblokken.'],tools:['Ontvetter, borstels, doeken','Kettingolie nat of droog']},
+ chain:{t:'Kettingslijtage meten en vervangen',s:['Leg de slijtagemeter op de ketting. Valt hij erin bij 0,5, dan wissel je de ketting.','Oude Powerlock openen met de tang, oude ketting naast de nieuwe leggen voor de lengte.','Nieuwe ketting inkorten met de kettingpons, nieuwe Powerlock (eenmalig) monteren.','Vastzetten door op het pedaal te staan met de achterrem ingeknepen.','Alle versnellingen doorschakelen. Slaat hij over op veelgebruikte tandwielen, dan is de cassette ook op.'],tools:['Kettingslijtagemeter','Kettingpons','Powerlock-tang','Nieuwe ketting en Powerlock']},
+ cassette:{t:'Cassette vervangen',s:['Wiel uitnemen.','Kettingzweep om een tandwiel, cassettesleutel in de lockring, linksom losdraaien.','Body schoonmaken en licht invetten.','Nieuwe cassette erop (let op de brede spie), lockring vast volgens opdruk.','Altijd samen met een nieuwe ketting.'],tools:['Cassettesleutel','Kettingzweep','Momentsleutel']},
+ pads:{t:'Remblokken vervangen',s:['Wiel eruit en niet in de remhendel knijpen.','Borgpen of bout eruit, blokken met veer uittrekken.','Zuigers voorzichtig terugduwen met een kunststof bandenlichter, nooit een schroevendraaier.','Remschijf ontvetten met isopropylalcohol.','Nieuwe blokken met veer plaatsen, borgpen erin, wiel terug.','Hendel pompen tot hij stevig is.','Inremmen: tien keer van 25 km/u naar wandeltempo, dan een paar keer harder.'],tools:['Nieuwe remblokken','Kunststof bandenlichter','Isopropylalcohol','Nitril handschoenen']},
+ rotor:{t:'Remschijven meten en vervangen',s:['Meet de dikte op meerdere plekken met de schuifmaat.','Onder de minimale dikte (opdruk op de schijf) vervangen.','Center Lock: lockring losdraaien met de Center Lock-sleutel, nieuwe schijf, lockring vast volgens opdruk.','Ontvetten en remblokken opnieuw inremmen.'],tools:['Schuifmaat','Center Lock-sleutel','Momentsleutel','Isopropylalcohol']},
+ bleedS:{t:'Remmen ontluchten (SRAM, DOT 5.1)',s:['SRAM Pro Bleed Kit met verse DOT 5.1, nooit minerale olie.','Nitril handschoenen. DOT tast lak aan: frame en schijf afdekken, gemorst direct wegvegen.','Volg de officiële SRAM-handleiding voor Rival AXS HRD stap voor stap.','Testen op een veilige plek. Twijfel over remkracht: niet rijden.'],tools:['SRAM Pro Bleed Kit','SRAM DOT 5.1','Nitril handschoenen']},
+ bleedM:{t:'Remmen ontluchten (Shimano, minerale olie)',s:['Shimano-ontluchtset met Shimano minerale olie, nooit DOT.','Volg de officiële Shimano-handleiding voor de MT400 stap voor stap.','Testen op een veilige plek. Twijfel over remkracht: niet rijden.'],tools:['Shimano-ontluchtset','Shimano minerale olie']},
+ tyre:{t:'Banden controleren en vervangen',s:['Profiel en zijwanden nakijken op sneden en slijtage.','Steentjes en glas uit het profiel halen.','Bij kaal profiel of sneden in het karkas vervangen.'],tools:['Bandenlichters','Staande pomp met manometer']},
+ bearing:{t:'Lagers controleren',s:['Balhoofd: voorrem inknijpen en heen en weer duwen. Klonk of speling betekent stellen of vervangen.','Trapas: cranks zijdelings bewegen, luisteren naar kraken onder belasting.','Naven: wiel zijdelings bewegen en rond laten draaien, het moet stil en soepel lopen.','Spaken: in paren knijpen, losse spaken laten spannen.'],tools:['Inbusset','Montagestandaard']},
+ bolts:{t:'Bouten en steekassen nalopen',s:['Gebruik de momentsleutel.','De juiste waarde staat op het onderdeel (bijvoorbeeld "5 Nm max") of in de Canyon-handleiding.','Carbon-montagepasta op stuur, stuurpen en zadelpen. Nooit vet op carbon.','Stuurpenkapjes kruiselings en in stappen aandraaien.'],tools:['Momentsleutel','Carbon-montagepasta','Inbus- en torxset']},
+ axs:{t:'AXS-batterij en firmware',s:['Open de SRAM AXS-app en check batterijstatus en firmware.','Derailleurbatterij laden met de SRAM-lader.','Knoopcellen (CR2032) in de hendels vervangen bij een waarschuwing.'],tools:['SRAM-lader','CR2032 knoopcellen']},
+ tape:{t:'Stuurlint vervangen',s:['Oud lint en tape verwijderen, stuur schoonmaken.','Van onder naar boven wikkelen met gelijke overlap.','Afwerken met tape bij de stuurpen.'],tools:['Nieuw stuurlint','Schaar']},
+ forkL:{t:'Vork lower leg service',s:['Noteer luchtdruk en rebound-stand.','Lucht eruit, voorwiel en onderste bouten verwijderen.','Lower legs eraf, staanders en stofkappen reinigen, olie en schuimringen vervangen.','Gebruik de RockShox-servicehandleiding voor de Judy Silver voor olie en hoeveelheden.','Terugmonteren, luchtdruk terug, sag controleren (20 tot 25%).'],tools:['Schokdemperpomp','RockShox-serviceset','Vorkolie volgens handleiding']},
+ forkD:{t:'Vork damper en luchtveer',s:['Grotere service: luchtveer en damper.','Laat dit bij voorkeur doen door een RockShox-servicepunt.'],tools:['Werkplaats']},
+ dropper:{t:'Dropper post onderhoud',s:['Staander na elke rit schoonvegen.','Kabelspanning en remote controleren.','Zakt hij in of komt hij traag omhoog: service volgens de handleiding.'],tools:['Inbusset','Schone doek']},
+ cable:{t:'Schakelkabel vervangen',s:['Oude binnenkabel eruit.','Nieuwe kabel door de buitenkabel, spannen en vastzetten.','Afstellen met de stelschroef tot alle versnellingen soepel lopen.'],tools:['Binnenkabel','Kabelknipper','Inbusset']},
+ big:{t:'Grote beurt',s:['Alles uit het schema nalopen dat binnen 500 km valt.','Remmen ontluchten.','Lagers, bouten, banden en kabels controleren.','Fiets volledig reinigen.'],tools:['Volledige gereedschapsset']}
+};
+const LABEL={chain:'Ketting',cass:'Cassette',bb:'Trapas',rb:'Rem achter',fb:'Rem voor',head:'Balhoofd',tyre:'Banden',wheel:'Wielen',cock:'Cockpit',post:'Zadelpen',fork:'Vork',der:'Derailleur'};
+const ART={grail:{w:1672,h:941,spots:{cass:[335,585],rb:[245,615],chain:[540,588],bb:[742,665],der:[305,700],fb:[1252,565],head:[1112,225],cock:[1250,130],tyre:[1320,300],wheel:[345,300],post:[595,140]}},gc:{w:1672,h:941,spots:{cass:[300,560],rb:[230,600],chain:[500,572],bb:[705,640],der:[290,700],fb:[1255,575],head:[1085,120],cock:[1110,55],tyre:[1340,285],wheel:[330,285],post:[595,225],fork:[1215,310]}}};
+// u: km | h | m (months); f: d drive, b brake, l bearing
+const C=(id,n,spot,u,iv,f,how,sign,part)=>({id,n,spot,u,iv,f,how,sign,part});
+const BIKES={
+ grail:{name:'Grail CF 7',kind:'Gravel',start:'2026-12-02',known:true,sub:'SRAM Rival XPLR AXS 1x13 · hydraulisch DOT 5.1 · carbon',drop:true,
+  comps:[C('lube','Ketting smeren','chain','km',250,'d','lube','Droog geluid of piepen'),C('chain','Ketting (13-speed)','chain','km',3000,'d','chain','Meter valt erin bij 0,5','SRAM 13-speed ketting + Powerlock'),C('cass','Cassette XG-1351','cass','km',9000,'d','cassette','Nieuwe ketting slaat over','SRAM Rival XPLR XG-1351 cassette'),C('ring','Kettingblad 40T','bb','km',15000,'d','chain','Haaivinvormige tanden'),C('bb','Trapas PF86.5','bb','km',8000,'l','bearing','Kraken onder belasting'),C('pads','Remblokken','fb','km',2000,'b','pads','Piepen, langere remweg','SRAM-remblokken Rival AXS HRD'),C('rotor','Remschijven Paceline 160','rb','km',15000,'b','rotor','Onder 1,55 mm'),C('fluid','Remvloeistof DOT 5.1','rb','m',12,'b','bleedS','Sponzige hendel'),C('tyres','Banden G-One R 45 mm','tyre','km',4000,'l','tyre','Kaal profiel, vaak lek','Schwalbe G-One R 45 mm'),C('wheel','Naven en spaken','wheel','km',6000,'l','bearing','Slag of tikkende spaak'),C('head','Balhoofd','head','km',8000,'l','bearing','Klonk bij remmen'),C('bolts','Bouten en steekassen','cock','m',1,'','bolts','Tikken of speling'),C('tape','Stuurlint','cock','m',12,'','tape','Rafelt of verschuift','Stuurlint'),C('axs','AXS-batterij laden','der','km',800,'','axs','Led knippert rood'),C('big','Grote beurt','post','m',12,'','big','Jaarlijks')]},
+ gc:{name:'Grand Canyon 7',kind:'MTB',start:null,known:false,sub:'SRAM SX Eagle 1x12 · Shimano MT400 · RockShox Judy 120 mm',drop:false,
+  comps:[C('lube','Ketting smeren','chain','km',200,'d','lube','Droog geluid of piepen'),C('chain','Ketting SX Eagle','chain','km',2500,'d','chain','Meter valt erin bij 0,5','SRAM 12-speed Eagle ketting + Powerlock'),C('cass','Cassette PG-1210','cass','km',7500,'d','cassette','Nieuwe ketting slaat over','SRAM PG-1210 cassette 11-50'),C('ring','Kettingblad 30T','bb','km',12000,'d','chain','Haaivinvormige tanden'),C('bb','Trapas PF89.5','bb','km',6000,'l','bearing','Kraken onder belasting'),C('pads','Remblokken MT400','fb','km',1500,'b','pads','Piepen, langere remweg','Shimano-resinblokken MT400'),C('rotor','Remschijven RT10','rb','km',12000,'b','rotor','Onder 1,5 mm'),C('fluid','Remolie (mineraal)','rb','m',18,'b','bleedM','Sponzige hendel'),C('tyres','Banden Rapid Rob / Tough Tom','tyre','km',3000,'l','tyre','Kaal profiel','Schwalbe 29x2,25 banden'),C('wheel','Naven en spaken','wheel','km',5000,'l','bearing','Slag of tikkende spaak'),C('head','Balhoofd','head','km',6000,'l','bearing','Klonk bij remmen'),C('forkL','Vork lower leg service','fork','h',50,'l','forkL','Stroef inveren','RockShox Judy lower leg serviceset'),C('forkD','Vork damper en luchtveer','fork','h',200,'l','forkD','Doorzakken'),C('dropper','Dropper post','post','m',12,'','dropper','Zakt in'),C('cable','Schakelkabel','der','m',12,'','cable','Traag schakelen','Schakelkabel'),C('bolts','Bouten en steekassen','cock','m',1,'','bolts','Tikken of speling'),C('big','Grote beurt','post','m',12,'','big','Jaarlijks')]}
+};
+const FACT={'verhard|droog':[1,1,1],'onverhard|droog':[1.3,1.2,1.3],'verhard|nat':[1.8,1.8,1.3],'onverhard|nat':[2.5,2.5,2],'verhard|modder':[3,3,2.5],'onverhard|modder':[3,3,2.5]};
+function factors(r){let [d,b,l]=FACT[r.surface+'|'+r.weather]||[1,1,1];if(r.salt){d=Math.max(d,2);b=Math.max(b,1.5);l=Math.max(l,1.5)}if(r.km>0&&r.elev/r.km>15){d*=1.2;b*=1.5}return{d:+d.toFixed(2),b:+b.toFixed(2),l:+l.toFixed(2)}}
+const SHOP=[['Kettingslijtagemeter','Park Tool CC-4'],['Kettingpons 12/13-speed','Park Tool CT-3.3 of SRAM'],['Powerlock-tang','Park Tool MLP-1.2'],['Cassettesleutel + kettingzweep','Park Tool FR-5.2 + SR-12.2'],['Center Lock-sleutel','Shimano TL-FC36'],['SRAM Pro Bleed Kit + DOT 5.1','Alleen Grail'],['Shimano-ontluchtset + minerale olie','TL-BT03S, alleen Grand Canyon'],['Ontvetter','Muc-Off Drivetrain Cleaner'],['Kettingolie nat','Finish Line Wet Lube'],['Kettingolie droog of was','Squirt of Silca Super Secret'],['Isopropylalcohol 99%','Remschijven'],['Nitril handschoenen','Bij DOT verplicht'],['2x SRAM 13-speed Powerlock','Reserve Grail'],['2x SRAM 12-speed Eagle Powerlock','Reserve Grand Canyon'],['CR2032 knoopcellen','AXS-hendels'],['Tubeless plugset + reserveband 28x45','Onderweg Grail'],['Reserveband 29x2,25','Onderweg Grand Canyon']];
+const ROUT={voor:['Bandenspanning volgens advies','Beide remmen knijpen: stevig, niet sponzig','Steekassen vast','Ketting schoon en gesmeerd','Grail: AXS-batterij groen · GC: vork op druk, dropper werkt'],na:['Afspoelen met lauw water, geen hogedruk','Ketting ontvetten, drogen en smeren','Remblokken en schijven bekijken','Staanders van vork en dropper schoonvegen','Drogen op een warme plek'],seizoen:['Alles uit het schema binnen 500 km','Remmen ontluchten (voorjaar)','Lagers van balhoofd, trapas en naven','Alle bouten met de momentsleutel','Banden en sealant','GC: vorkservice volgens rijuren'],winter:['Natte kettingolie en vaker smeren door strooizout','Spatborden op de Grail','Droog en vorstvrij stallen, banden op spanning','AXS-batterij half geladen bewaren bij stilstand']};
+const PASS=[['frame','Framenummer'],['koop','Aankoopdatum'],['factuur','Winkel en factuurnummer'],['garantie','Garantie tot'],['verz','Verzekering en polisnummer'],['zadel','Zadelhoogte (mm)'],['setback','Zadelsetback (mm)'],['stuur','Stuurhoogte vanaf vloer (mm)'],['insteek','Insteek zadelpen'],['vering','Luchtdruk vork en sag (GC)']];
+const TP={grail:{verhard:[2.7,2.9],onverhard:[2.2,2.4]},gc:{verhard:[1.9,2.1],onverhard:[1.7,1.9]}};
+
+/* ---- State ---- */
+let S={bike:'grail',view:'overzicht',g:{grail:{},gc:{}},log:[],orders:{},settings:{weight:80,tubes:{grail:true,gc:true}},db:null,live:false,checks:{}};
+try{S.bike=localStorage.getItem('fw-bike')||'grail';S.checks=JSON.parse(localStorage.getItem('fw-checks')||'{}')}catch(e){}
+const B=()=>BIKES[S.bike];
+const G=(b=S.bike)=>S.g[b]||{};
+function cstate(b,c){const st=(G(b).comp||{})[c.id];if(st)return st;const bk=BIKES[b];if(bk.known)return{wear:0,hours:0,date:bk.start};return null}
+function pct(b,c){const st=cstate(b,c);if(!st)return null;if(c.u==='km')return st.wear/c.iv;if(c.u==='h')return st.hours/c.iv;return Math.max(0,days(st.date,today()))/(c.iv*30.4)}
+const cls=p=>p==null?'unk':p>=1?'bad':p>=.7?'warn':'ok';
+function left(b,c){const st=cstate(b,c),p=pct(b,c);if(p==null)return'Nog meten';if(c.u==='km'){const r=c.iv-st.wear;return r<=0?'Nu doen':'nog ± '+nf(r)+' km'}if(c.u==='h'){const r=c.iv-st.hours;return r<=0?'Nu doen':'nog ± '+nf(r)+' rijuren'}const r=Math.round(c.iv*30.4-days(st.date,today()));return r<=0?'Nu doen':'nog '+r+' dagen'}
+
+/* ---- Persistence ---- */
+let dbref=null;
+async function saveBike(b){if(!dbref){S.live=false;return}try{await dbref.doc('garage/'+b).set(JSON.parse(JSON.stringify(S.g[b]||{})))}catch(e){toast('Opslaan mislukt')}}
+async function addLog(e){if(dbref){try{await dbref.collection('log').add(e)}catch(x){toast('Opslaan mislukt')}}else{S.log.unshift({id:Math.random().toString(36).slice(2),...e});render()}}
+async function saveDoc(path,obj){if(dbref){try{await dbref.doc(path).set(obj)}catch(e){toast('Opslaan mislukt')}}}
+
+/* ---- Actions ---- */
+function applyRide(r){const g=S.g[r.bike]=S.g[r.bike]||{};g.comp=g.comp||{};g.km=(g.km||0)+r.km;const f=factors(r);
+ for(const c of BIKES[r.bike].comps){const st=cstate(r.bike,c);if(!st)continue;const n={...st};const fx=c.f?f[c.f]:1;if(c.u==='km')n.wear=+(n.wear+r.km*fx).toFixed(1);if(c.u==='h')n.hours=+(n.hours+(r.min/60)*fx).toFixed(2);if(c.id==='lube'&&f.d>=2)n.wear=c.iv;g.comp[c.id]=n}
+ return f}
+async function rideSubmit(r){const f=applyRide(r);render();await saveBike(r.bike);await addLog({t:'rit',bike:r.bike,date:r.date,km:r.km,min:r.min,elev:r.elev,surface:r.surface,weather:r.weather,salt:!!r.salt,f,note:r.note||''});toast(f.d>=2?'Rit opgeslagen. Ketting schoonmaken en smeren!':'Rit opgeslagen')}
+async function service(c,kind){const b=S.bike;const g=S.g[b]=S.g[b]||{};g.comp=g.comp||{};const prev=cstate(b,c);
+ if(kind==='done')g.comp[c.id]={wear:0,hours:0,date:today()};
+ else if(kind==='ok')g.comp[c.id]=prev?{...prev}:{wear:c.u==='km'?c.iv*.5:0,hours:c.u==='h'?c.iv*.5:0,date:today()};
+ else if(kind==='worn')g.comp[c.id]={wear:c.iv,hours:c.u==='h'?c.iv:0,date:prev?.date||'2000-01-01'};
+ render();await saveBike(b);await addLog({t:kind==='done'?'onderhoud':'meting',bike:b,date:today(),comp:c.id,note:kind==='done'?c.n+' gedaan':kind==='ok'?c.n+': in orde':c.n+': versleten'});closeSheet();toast('Vastgelegd')}
+
+/* ---- Rendering ---- */
+function bikeSvg(){const b=B(),A=ART[S.bike];
+ const spots={};for(const c of b.comps){if(!A.spots[c.spot])continue;const p=pct(S.bike,c),k=cls(p),o={unk:0,ok:1,warn:2,bad:3}[k];if(!spots[c.spot]||o>spots[c.spot].o)spots[c.spot]={o,k,c}}
+ const col={ok:'var(--ok)',warn:'var(--warn)',bad:'var(--bad)',unk:'#8a918d'};
+ let s=`<svg viewBox="0 0 ${A.w} ${A.h}" role="img" aria-label="Zijaanzicht ${esc(b.name)} met status per onderdeel"><defs><radialGradient id="figglow"><stop offset="0" stop-color="#fff" stop-opacity="${S.bike==='gc'?.42:.26}"/><stop offset=".6" stop-color="#fff" stop-opacity="${S.bike==='gc'?.16:.1}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><ellipse cx="${A.w/2}" cy="${A.h/2}" rx="${A.w/2}" ry="${A.h/2}" fill="url(#figglow)"/><image href="${S.bike==='gc'?'gc.png':'grail.png'}" x="0" y="0" width="${A.w}" height="${A.h}"/>`;
+ for(const [k,v] of Object.entries(spots)){const [x,y]=A.spots[k],l=LABEL[k];const right=x>A.w*.55;const lx=right?x+30:x-30;
+  s+=`<g class="spot" data-comp="${v.c.id}" tabindex="0" role="button" aria-label="${esc(l)}"><circle cx="${x}" cy="${y}" r="40" fill="transparent"/><circle cx="${x}" cy="${y}" r="30" fill="rgba(0,0,0,.45)"/><circle class="d" cx="${x}" cy="${y}" r="20" fill="${col[v.k]}" ${v.k==='unk'?'stroke-dasharray="6 5"':''}/><text x="${lx}" y="${y+9}" text-anchor="${right?'start':'end'}">${esc(l)}</text></g>`}
+ return s+'</svg>'}
+
+function overzicht(){const b=B(),bk=S.bike;
+ const list=b.comps.map(c=>({c,p:pct(bk,c)}));const known=list.filter(x=>x.p!=null);
+ const health=known.length?Math.round(100*known.filter(x=>x.p<.7).length/known.length):0;
+ const due=list.filter(x=>x.p==null||x.p>=.7).sort((a,z)=>(z.p??.75)-(a.p??.75)).slice(0,4);
+ const unknownCnt=list.filter(x=>x.p==null).length;
+ const groups=[['Aandrijving',['lube','chain','cass','ring','bb','axs','cable']],['Remmen',['pads','rotor','fluid']],['Wielen en lagers',['tyres','wheel','head']],['Vering, cockpit en beurten',['forkL','forkD','dropper','bolts','tape','big']]];
+ return `<section class="hero"><div class="wrap herogrid">
+  <div><h1>${esc(b.name)}</h1><p class="sub">${esc(b.sub)}</p><div class="fig">${bikeSvg()}</div></div>
+  <div class="card"><div class="kpis"><div><span class="num">${nf(G().km||0)}</span><small>km in app</small></div><div><span class="num">${known.length?health+'%':'?'}</span><small>in orde</small></div><div><span class="num">${list.filter(x=>x.p!=null&&x.p>=1).length}</span><small>nu doen</small></div></div>
+  <h3 style="margin-bottom:10px">Eerstvolgende</h3>
+  <ul class="next">${due.length?due.map(x=>`<li data-comp="${x.c.id}"><span class="dot ${cls(x.p)}"></span><span style="flex:1">${esc(x.c.n)}</span><span style="opacity:.8;font-size:14px;white-space:nowrap">${esc(left(bk,x.c))}</span></li>`).join(''):'<li style="cursor:default"><span class="dot ok"></span>Alles in orde. Goede rit!</li>'}</ul>
+  <div class="row"><button class="btn light" data-act="ride">+ Rit toevoegen</button><a class="btn ghost" style="background:rgba(0,0,0,.2);color:#fff;text-decoration:none;display:inline-flex;align-items:center" href="#bandendruk">Bandendruk</a></div></div>
+ </div></section>
+ <section class="band"><div class="wrap">
+ ${!b.known&&unknownCnt?`<div class="notice"><strong>Startmeting nodig.</strong> De historie van de ${esc(b.name)} is onbekend. Open elk onderdeel met een stippellijn en kies "Gecontroleerd: in orde", "Versleten" of "Vandaag gedaan". Begin met de ketting, remblokken en de vork.</div>`:''}
+ ${S.live?'':'<div class="notice">Opslaan is in deze weergave niet beschikbaar. Wat je nu invoert verdwijnt bij herladen.</div>'}
+ <h2>Onderdelen</h2><div class="groups">${groups.map(([t,ids])=>{const cs=b.comps.filter(c=>ids.includes(c.id));if(!cs.length)return'';return `<div><h3 style="margin-bottom:4px">${t}</h3>${cs.map(c=>{const p=pct(bk,c),k=cls(p);return `<button class="comp" data-comp="${c.id}"><span class="dot ${k}"></span><span class="cn">${esc(c.n)}</span><span class="cp">${p==null?'?':Math.min(999,Math.round(p*100))+'%'}</span><span class="bar"><i class="${k}" style="width:${p==null?0:Math.min(100,p*100)}%"></i></span><span class="cs">${esc(left(bk,c))} · interval ${nf(c.iv)} ${c.u==='km'?'km':c.u==='h'?'rijuren':c.iv===1?'maand':'maanden'}</span></button>`}).join('')}</div>`}).join('')}</div>
+ </div></section>`}
+
+function rideForm(){const d=S.draft||(S.draft={bike:S.bike,date:today(),km:'',min:'',elev:'',surface:S.bike==='gc'?'onverhard':'onverhard',weather:'droog',salt:false,note:''});
+ const r={...d,km:+d.km||0,min:+d.min||0,elev:+d.elev||0};const f=factors(r);
+ const ch=(k,opts)=>`<div class="chips" data-k="${k}">${opts.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${d[k]===v}">${l}</button>`).join('')}</div>`;
+ const sh=S.shot||{};
+ const shotUI=S.imgOk?`<div class="panel" style="margin-bottom:14px"><strong>Uit schermafbeelding</strong><p class="mut" style="margin:6px 0 10px;font-size:14px">Kies een screenshot van je rit, bijvoorbeeld uit Garmin Connect. Claude leest afstand, tijd, hoogtemeters en datum uit. Controleer daarna alles voor je opslaat.</p><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer;${sh.state==='busy'?'opacity:.6;pointer-events:none':''}">${sh.state==='busy'?'Bezig met uitlezen…':'Kies schermafbeelding'}<input id="r-shot" type="file" accept="image/*" style="display:none"></label>${sh.msg?`<p class="mut" role="status" style="margin:10px 0 0;font-size:14px;color:${sh.state==='err'?'var(--warn)':'inherit'}">${esc(sh.msg)}</p>`:''}</div>`:'';
+ return `<h2>Rit toevoegen</h2>${shotUI}<form id="rideF">
+ <div class="f"><label>Fiets</label>${ch('bike',[['grail','Grail'],['gc','Grand Canyon']])}</div>
+ <div class="two"><div class="f"><label for="r-date">Datum</label><input id="r-date" type="date" value="${esc(d.date)}"></div><div class="f"><label for="r-km">Afstand (km)</label><input id="r-km" inputmode="decimal" value="${esc(d.km)}" placeholder="bijv. 62"></div></div>
+ <div class="two"><div class="f"><label for="r-min">Rijtijd (min)</label><input id="r-min" inputmode="numeric" value="${esc(d.min)}" placeholder="bijv. 150"></div><div class="f"><label for="r-elev">Hoogtemeters</label><input id="r-elev" inputmode="numeric" value="${esc(d.elev)}" placeholder="bijv. 450"></div></div>
+ <div class="f"><label>Ondergrond</label>${ch('surface',[['verhard','Verhard'],['onverhard','Gravel of trail']])}</div>
+ <div class="f"><label>Weer</label>${ch('weather',[['droog','Droog'],['nat','Nat'],['modder','Modder']])}</div>
+ <div class="f" style="display:flex;gap:10px;align-items:center"><input id="r-salt" type="checkbox" style="width:22px;min-height:0;height:22px" ${d.salt?'checked':''}><label for="r-salt" style="margin:0">Strooizout op de weg</label></div>
+ <div class="f"><label for="r-note">Notitie</label><input id="r-note" value="${esc(d.note)}" placeholder="optioneel"></div>
+ <div class="panel" style="margin-bottom:14px"><strong>Slijtagefactor deze rit</strong><div class="three" style="margin-top:8px"><div><span class="num" style="font-size:28px">${nf(f.d,1)}x</span><div class="mut" style="font-size:13px">aandrijving</div></div><div><span class="num" style="font-size:28px">${nf(f.b,1)}x</span><div class="mut" style="font-size:13px">remmen</div></div><div><span class="num" style="font-size:28px">${nf(f.l,1)}x</span><div class="mut" style="font-size:13px">lagers en vork</div></div></div>${r.km?`<p class="mut" style="margin:8px 0 0;font-size:14px">${nf(r.km)} km telt voor de ketting als ${nf(r.km*f.d)} km.</p>`:''}</div>
+ <div class="row"><button class="btn" type="submit">Opslaan</button><button class="btn ghost" type="button" data-act="close">Annuleren</button></div></form>
+ <p class="mut" style="font-size:13px">Ritten van je Garmin komen elke ochtend automatisch binnen. Voeg hier alleen ritten toe die niet op je Garmin staan, anders tellen ze dubbel.</p>`}
+
+function compSheet(id){const c=B().comps.find(x=>x.id===id);if(!c)return'';const h=HOW[c.how],p=pct(S.bike,c),k=cls(p);
+ return `<div class="row" style="align-items:center;margin-bottom:6px"><span class="dot ${k}"></span><span class="pill">${p==null?'Onbekend':k==='bad'?'Nu doen':k==='warn'?'Binnenkort':'In orde'}</span><span class="mut">${esc(left(S.bike,c))}</span></div>
+ <h2>${esc(c.n)}</h2><p><strong>Signaal:</strong> ${esc(c.sign)}. <span class="mut">Interval ${nf(c.iv)} ${c.u==='km'?'km':c.u==='h'?'rijuren':'maanden'}${c.f?', gecorrigeerd voor weer en ondergrond':''}.</span></p>
+ <h3>${esc(h.t)}</h3><ol>${h.s.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+ <p><strong>Nodig:</strong> ${h.tools.map(esc).join(', ')}${c.part?` · <strong>Onderdeel:</strong> ${esc(c.part)}`:''}</p>
+ <div class="row" style="margin-top:16px"><button class="btn" data-svc="done" data-id="${c.id}">Vandaag gedaan</button><button class="btn ghost" data-svc="ok" data-id="${c.id}">Gecontroleerd: in orde</button><button class="btn ghost" data-svc="worn" data-id="${c.id}">Versleten</button><button class="btn ghost" data-act="close">Sluiten</button></div>`}
+
+function logView(){const items=S.log.slice().sort((a,z)=>(z.date||'').localeCompare(a.date||''));
+ const rides=items.filter(x=>x.t==='rit');const km=rides.reduce((s,x)=>s+(x.km||0),0);
+ return `<section class="band"><div class="wrap"><div class="row" style="justify-content:space-between;align-items:end;margin-bottom:12px"><h2 style="margin:0">Ritten en logboek</h2><button class="btn" data-act="ride">+ Rit toevoegen</button></div>
+ <div class="three" style="margin-bottom:20px"><div class="panel"><span class="num" style="font-size:32px">${rides.length}</span><div class="mut">ritten</div></div><div class="panel"><span class="num" style="font-size:32px">${nf(km)}</span><div class="mut">km</div></div><div class="panel"><span class="num" style="font-size:32px">${items.length-rides.length}</span><div class="mut">onderhoud en metingen</div></div></div>
+ <div class="notice" style="border-color:var(--ok)"><strong>Garmin-sync actief.</strong> Elke ochtend om 06:00 komen je ritten via intervals.icu binnen, met het weer erbij.${S.sync&&S.sync.last_run?' Laatste sync: '+esc(new Date(S.sync.last_run).toLocaleString('nl-NL',{dateStyle:'medium',timeStyle:'short'}))+'.':''} Een rit handmatig toevoegen kan altijd nog.<div class="row" style="margin-top:10px"><button class="btn ghost" type="button" data-act="syncnow">Nu synchroniseren</button></div></div>
+ ${items.length?`<div class="scroll"><table><thead><tr><th>Datum</th><th>Fiets</th><th>Wat</th><th>Details</th></tr></thead><tbody>${items.map(x=>`<tr><td class="n">${esc(x.date)}</td><td>${esc(BIKES[x.bike]?.name||'')}</td><td>${x.t==='rit'?'Rit':x.t==='onderhoud'?'Onderhoud':'Meting'}</td><td>${x.t==='rit'?`${nf(x.km)} km · ${esc(x.surface)} · ${esc(x.weather)}${x.salt?' · zout':''} · factor ${nf(x.f?.d||1,1)}x`:esc(x.note)}${x.t==='rit'&&x.note?' · '+esc(x.note):''}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">Nog geen ritten of onderhoud vastgelegd. Voeg je eerste rit toe of leg een startmeting vast.</p>'}
+ </div></section>`}
+
+function tyreView(){const st=S.settings,tp=S.tp||(S.tp={bike:S.bike,surface:'onverhard',wet:false});const base=TP[tp.bike][tp.surface];const adj=((st.weight||80)-80)/10*.15+(st.tubes[tp.bike]?.3:0)-(tp.wet?.2:0);
+ const fr=Math.max(1.2,base[0]+adj),re=Math.max(1.3,base[1]+adj);const ch=(k,opts)=>`<div class="chips" data-tk="${k}">${opts.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${String(tp[k])===String(v)}">${l}</button>`).join('')}</div>`;
+ return `<section class="band"><div class="wrap"><h2>Bandendruk</h2><div class="grid2">
+ <div class="panel"><div class="f"><label>Fiets</label>${ch('bike',[['grail','Grail 45 mm'],['gc','Grand Canyon 2,25"']])}</div><div class="f"><label>Ondergrond</label>${ch('surface',[['verhard','Asfalt'],['onverhard','Gravel of trail']])}</div><div class="f"><label>Omstandigheden</label>${ch('wet',[['false','Droog'],['true','Nat of los']])}</div>
+ <div class="two"><div class="f"><label for="t-w">Gewicht met kleding (kg)</label><input id="t-w" inputmode="numeric" value="${esc(st.weight)}"></div><div class="f"><label for="t-tube">Banden</label><select id="t-tube"><option value="1" ${st.tubes[tp.bike]?'selected':''}>Met binnenband</option><option value="0" ${st.tubes[tp.bike]?'':'selected'}>Tubeless</option></select></div></div></div>
+ <div><div class="two"><div><div class="mut">Voor</div><div class="big">${nf(fr,1)}</div><div class="mut">bar · ${nf(fr*14.5)} psi</div></div><div><div class="mut">Achter</div><div class="big">${nf(re,1)}</div><div class="mut">bar · ${nf(re*14.5)} psi</div></div></div>
+ <p class="mut" style="margin-top:16px">Startwaarde voor ${nf(st.weight)} kg. Voelt het hard of stuitert de fiets, ga 0,1 bar omlaag. Tikt de velg of voelt het zwammig in bochten, ga omhoog. Blijf altijd tussen de minimum- en maximumwaarde op band en velg.</p></div>
+ </div></div></section>`}
+
+function routView(){const T={voor:'Voor de rit',na:'Na een natte of modderrit',seizoen:'Seizoensbeurt',winter:'Winterklaar'};
+ return `<section class="band"><div class="wrap"><h2>Routines</h2><div class="grid2">${Object.entries(ROUT).map(([k,arr])=>`<div class="panel"><div class="row" style="justify-content:space-between;align-items:center"><h3>${T[k]}</h3><button class="btn ghost" style="min-height:36px;padding:6px 12px;background:var(--bg)" data-reset="${k}">Opnieuw</button></div><ul class="check">${arr.map((t,i)=>{const id=k+i;return `<li><input type="checkbox" id="c-${id}" data-chk="${id}" ${S.checks[id]?'checked':''}><label for="c-${id}" style="font-weight:400;font-size:16px;margin:0">${esc(t)}</label></li>`}).join('')}</ul></div>`).join('')}</div></div></section>`}
+
+function shopView(){const soon=[];for(const [bk,b] of Object.entries(BIKES))for(const c of b.comps){const p=pct(bk,c);if(c.part&&p!=null&&p>=.85)soon.push([c.part,b.name+': '+c.n+' op '+Math.round(p*100)+'%'])}
+ const L={undefined:'Nodig',nodig:'Nodig',besteld:'Besteld',binnen:'In huis'};
+ const row=([n,d])=>{const s=S.orders[n]||'nodig';return `<tr><td>${esc(n)}</td><td class="mut">${esc(d)}</td><td><button class="st ${s}" data-ord="${esc(n)}">${L[s]}</button></td></tr>`};
+ return `<section class="band"><div class="wrap"><h2>Bestellijst</h2>
+ ${soon.length?`<h3 style="margin-bottom:8px">Binnenkort nodig</h3><div class="scroll" style="margin-bottom:24px"><table><tbody>${soon.map(row).join('')}</tbody></table></div>`:'<p class="mut">Geen onderdelen die binnenkort op zijn.</p>'}
+ <h3 style="margin-bottom:8px">Gereedschap, verbruik en reserve</h3><div class="scroll"><table><thead><tr><th>Item</th><th>Voorstel</th><th>Status</th></tr></thead><tbody>${SHOP.map(row).join('')}</tbody></table></div>
+ <p class="mut" style="font-size:13px">Tik op de status om te wisselen tussen nodig, besteld en in huis.</p></div></section>`}
+
+function passView(){return `<section class="band"><div class="wrap"><h2>Paspoort en positie</h2><div class="grid2">${Object.entries(BIKES).map(([bk,b])=>{const p=(S.g[bk]||{}).pass||{};return `<div class="panel"><h3 style="margin-bottom:12px">${esc(b.name)}</h3>${PASS.filter(([k])=>!(k==='vering'&&bk==='grail')).map(([k,l])=>`<div class="f"><label for="p-${bk}-${k}">${l}</label><input id="p-${bk}-${k}" data-pass="${bk}|${k}" value="${esc(p[k]||'')}"></div>`).join('')}</div>`}).join('')}</div>
+ <p class="mut" style="font-size:13px">Garantie: Canyon geeft 6 jaar op deze frames. Wijzigingen worden opgeslagen zodra je het veld verlaat.</p>
+ <div class="panel" style="margin-top:20px"><h3 style="margin-bottom:8px">Account en gegevens</h3><p class="mut" style="font-size:14px;margin:0 0 12px">Gegevens uit de oude claude.ai-versie overzetten: kies het bestand <em>fietswerkplaats-export.json</em>. Bestaande onderdelen met dezelfde naam worden overschreven.</p><div class="row"><label class="btn ghost" style="display:inline-flex;align-items:center;cursor:pointer">Gegevens importeren<input id="imp" type="file" accept="application/json,.json" style="display:none"></label><button class="btn ghost" type="button" data-act="logout">Uitloggen</button></div></div></div></section>`}
+
+const VIEWS={overzicht:['Overzicht',overzicht],ritten:['Ritten en log',logView],bandendruk:['Bandendruk',tyreView],routines:['Routines',routView],bestellijst:['Bestellijst',shopView],paspoort:['Paspoort',passView]};
+function render(){document.body.dataset.bike=S.bike;
+ document.getElementById('bikeSeg').innerHTML=Object.entries(BIKES).map(([k,b])=>`<button data-bike="${k}" aria-pressed="${S.bike===k}">${esc(b.name.replace(' CF 7','').replace(' 7',''))}</button>`).join('');
+ document.getElementById('nav').innerHTML=Object.entries(VIEWS).map(([k,[l]])=>`<a href="#${k}" class="${S.view===k?'on':''}">${l}</a>`).join('');
+ document.getElementById('app').innerHTML=VIEWS[S.view][1]();
+ if(S.sheet)renderSheet()}
+function renderSheet(){const h=document.getElementById('sheetHost');if(!S.sheet){h.innerHTML='';return}
+ h.innerHTML=`<div class="sheet" data-act="bg"><div role="dialog" aria-modal="true">${S.sheet==='ride'?rideForm():compSheet(S.sheet)}</div></div>`}
+function openSheet(x){S.sheet=x;renderSheet()}
+function closeSheet(){S.sheet=null;S.draft=null;S.shot=null;renderSheet()}
+let tt;function toast(m){let t=document.querySelector('.toast');if(!t){t=document.createElement('div');t.className='toast';document.body.appendChild(t)}t.textContent=m;clearTimeout(tt);tt=setTimeout(()=>t.remove(),2600)}
+
+/* ---- Events ---- */
+document.addEventListener('click',e=>{const t=e.target;
+ const bb=t.closest('[data-bike]');if(bb&&bb.closest('#bikeSeg')){S.bike=bb.dataset.bike;try{localStorage.setItem('fw-bike',S.bike)}catch(x){}render();return}
+ if(t.closest('[data-act=ride]')){S.draft=null;S.shot=null;openSheet('ride');S.draft.bike=S.bike;renderSheet();return}
+ if(t.closest('[data-act=close]')||t.dataset.act==='bg'){closeSheet();return}
+ const sv=t.closest('[data-svc]');if(sv){const c=B().comps.find(x=>x.id===sv.dataset.id);if(c)service(c,sv.dataset.svc);return}
+ const cp=t.closest('[data-comp]');if(cp&&!t.closest('.sheet')){openSheet(cp.dataset.comp);return}
+ const chip=t.closest('.chips[data-k] button');if(chip){const k=chip.parentNode.dataset.k;syncDraft();S.draft[k]=chip.dataset.v;renderSheet();return}
+ const tch=t.closest('.chips[data-tk] button');if(tch){const k=tch.parentNode.dataset.tk;S.tp[k]=k==='wet'?tch.dataset.v==='true':tch.dataset.v;render();return}
+ const rs=t.closest('[data-reset]');if(rs){ROUT[rs.dataset.reset].forEach((_,i)=>delete S.checks[rs.dataset.reset+i]);persistChecks();render();return}
+ const od=t.closest('[data-ord]');if(od){const n=od.dataset.ord,cur=S.orders[n]||'nodig';S.orders[n]={nodig:'besteld',besteld:'binnen',binnen:'nodig'}[cur];render();saveDoc('garage/orders',{items:S.orders});return}
+});
+document.addEventListener('click',async e=>{const t=e.target;
+ if(t.closest('[data-act=logout]')){window.fw&&window.fw.logout();return}
+ const sy=t.closest('[data-act=syncnow]');if(sy&&window.fw){sy.disabled=true;sy.textContent='Bezig…';try{const r=await window.fw.syncNow();toast(r.added?r.added+(r.added===1?' nieuwe rit':' nieuwe ritten')+' binnengehaald':'Geen nieuwe ritten')}catch(x){toast('Synchroniseren mislukt')}finally{render()}}});
+document.addEventListener('change',async e=>{if(e.target.id!=='imp')return;const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!window.fw)return;try{const n=await window.fw.importData(JSON.parse(await f.text()));toast(n+' onderdelen geïmporteerd')}catch(x){toast('Importeren mislukt')}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.sheet)closeSheet();if((e.key==='Enter'||e.key===' ')&&e.target.matches('.spot')){e.preventDefault();openSheet(e.target.dataset.comp)}});
+function syncDraft(){const g=id=>document.getElementById(id);if(!g('r-km'))return;Object.assign(S.draft,{date:g('r-date').value,km:g('r-km').value,min:g('r-min').value,elev:g('r-elev').value,salt:g('r-salt').checked,note:g('r-note').value})}
+document.addEventListener('input',e=>{if(e.target.closest('#rideF')&&['r-km','r-elev','r-salt'].includes(e.target.id)){syncDraft();const pos=e.target.id;renderSheet();const el=document.getElementById(pos);if(el&&el.type!=='checkbox'){el.focus();el.setSelectionRange?.(el.value.length,el.value.length)}}});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.chk){S.checks[t.dataset.chk]=t.checked;persistChecks()}
+ if(t.id==='t-w'){const w=parseFloat(t.value.replace(',','.'));if(w>30&&w<200){S.settings.weight=w;render();saveDoc('garage/settings',S.settings)}}
+ if(t.id==='t-tube'){S.settings.tubes[S.tp.bike]=t.value==='1';render();saveDoc('garage/settings',S.settings)}
+ if(t.dataset.pass){const [bk,k]=t.dataset.pass.split('|');const g=S.g[bk]=S.g[bk]||{};g.pass={...(g.pass||{}),[k]:t.value.slice(0,200)};saveBike(bk).then(()=>S.live&&toast('Opgeslagen'))}
+});
+document.addEventListener('submit',e=>{if(e.target.id!=='rideF')return;e.preventDefault();syncDraft();const d=S.draft;const km=parseFloat(String(d.km).replace(',','.'));
+ if(!(km>0&&km<1000)){toast('Vul een afstand in');return}
+ const min=parseFloat(d.min)||Math.round(km/(d.bike==='gc'?14:22)*60);
+ const r={bike:d.bike,date:d.date||today(),km,min,elev:parseFloat(d.elev)||0,surface:d.surface,weather:d.weather,salt:d.salt,note:String(d.note||'').slice(0,200)};closeSheet();rideSubmit(r)});
+function persistChecks(){try{localStorage.setItem('fw-checks',JSON.stringify(S.checks))}catch(e){}}
+function route(){const h=location.hash.slice(1);S.view=VIEWS[h]?h:'overzicht';render();window.scrollTo(0,0)}
+window.addEventListener('hashchange',route);
+route();
+
+/* ---- Live data ---- */
+let SAMPLE=null;
+(async()=>{try{const sm=await window.claude?.use?.('sample');if(!sm)return;const l=await sm.limits().catch(()=>null);if(!l?.images)return;SAMPLE=sm;S.imgOk=true;if(S.sheet==='ride')renderSheet()}catch(e){}})();
+async function shrink(file){try{const bm=await createImageBitmap(file);const k=Math.min(1,1800/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',.88))}catch(e){return file}}
+const SHOT_ERR={not_granted:'Je hebt Claude geen toestemming gegeven. Vul de rit hieronder zelf in.',rate_limited:'Even te veel verzoeken. Probeer het over een minuut opnieuw.',image_rejected:'Deze afbeelding kon niet gelezen worden. Probeer een andere screenshot.',images_unavailable:'Afbeeldingen uitlezen werkt hier niet. Vul de rit zelf in.'};
+async function readShot(file){if(!SAMPLE||!file)return;syncDraft();S.shot={state:'busy'};renderSheet();
+ const prompt=`Je krijgt een schermafbeelding van een fietsrit (bijvoorbeeld Garmin Connect, Strava of een fietscomputer). Vandaag is ${today()}. Lees de gegevens van de rit uit.
+Geef ALLEEN een JSON-object terug met deze velden:
+{"is_ride": true of false (false als de afbeelding geen fietsrit toont),
+ "date": "JJJJ-MM-DD" of null (reken "vandaag", "gisteren" of een weekdag om vanaf de datum van vandaag; ontbreekt het jaar, neem dan het meest recente jaar dat niet in de toekomst ligt),
+ "km": afstand in kilometers als getal of null (mijl omrekenen naar km),
+ "min": rijtijd (moving time / tijd in beweging; anders totale tijd) in hele minuten of null,
+ "elev": stijging / hoogtemeters omhoog in meters als getal of null,
+ "surface": "verhard" als het duidelijk een weg- of racefietsrit is, "onverhard" als het gravel, mountainbike of trail is, anders null,
+ "title": de naam van de rit als die zichtbaar is, anders null}
+Verzin niets: wat je niet kunt lezen wordt null.`;
+ try{const img=await shrink(file);const r=await SAMPLE.json(prompt,{images:[img],modelTier:'default'});
+  if(!r||r.is_ride===false){S.shot={state:'err',msg:'Ik zie geen fietsrit op deze afbeelding. Probeer een screenshot van het ritoverzicht.'};renderSheet();return}
+  const d=S.draft,got=[];
+  if(r.date&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)){d.date=r.date;got.push('datum')}
+  if(+r.km>0){d.km=String(Math.round(r.km*10)/10);got.push('afstand')}
+  if(+r.min>0){d.min=String(Math.round(r.min));got.push('rijtijd')}
+  if(r.elev!=null&&+r.elev>=0){d.elev=String(Math.round(r.elev));got.push('hoogtemeters')}
+  if(r.surface==='verhard'||r.surface==='onverhard'){d.surface=r.surface;got.push('ondergrond')}
+  if(r.title&&!d.note)d.note=String(r.title).slice(0,80);
+  const km=+d.km||0;const dup=km&&S.log.find(x=>x.t==='rit'&&x.date===d.date&&Math.abs((+x.km||0)-km)<1.5);
+  S.shot=got.length?{state:'ok',msg:`Ingevuld: ${got.join(', ')}. Kies zelf het weer en controleer alles.`+(dup?' Let op: er staat op deze dag al een rit van ongeveer deze afstand, misschien al via de Garmin-sync.':'')}:{state:'err',msg:'Ik kon geen ritgegevens lezen. Vul de rit hieronder zelf in.'};
+ }catch(e){S.shot={state:'err',msg:SHOT_ERR[e&&e.code]||'Uitlezen is niet gelukt. Vul de rit hieronder zelf in.'}}
+ renderSheet()}
+document.addEventListener('change',e=>{if(e.target.id==='r-shot'){const f=e.target.files&&e.target.files[0];e.target.value='';readShot(f)}});
+(async()=>{try{const db=await window.claude?.use?.('db');if(!db)return;dbref=db;S.live=true;render();
+ const timer=setTimeout(()=>toast('Gegevens nog niet bereikbaar'),10000);
+ db.collection('garage').onSnapshot(snap=>{clearTimeout(timer);for(const d of snap.docs){const v=structuredClone(d.data());if(d.id==='orders')S.orders=v.items||{};else if(d.id==='settings')S.settings={weight:80,tubes:{grail:true,gc:true},...v};else if(d.id==='sync')S.sync=v;else if(BIKES[d.id])S.g[d.id]=v}render()},err=>{S.live=false;render()});
+ db.collection('log').orderBy('date','desc').limit(500).onSnapshot(snap=>{S.log=snap.docs.map(d=>({id:d.id,...structuredClone(d.data())}));if(S.view==='ritten')render()},()=>{});
+}catch(e){}})();
+}
+</script>
+</body>
+</html>

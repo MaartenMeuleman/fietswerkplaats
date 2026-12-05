@@ -1,0 +1,16 @@
+{
+  "name": "Fietswerkplaats",
+  "short_name": "Fietswerkplaats",
+  "description": "Onderhoud voor de Grail CF 7 en de Grand Canyon 7",
+  "lang": "nl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0e1010",
+  "theme_color": "#0e1010",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
