@@ -7,8 +7,11 @@
   const listeners = [];
 
   async function boot() {
-    const cfg = await fetch('/api/config').then(r => r.json()).catch(() => null);
-    if (!cfg || !cfg.url || !cfg.anon) { showLogin('De app is nog niet ingesteld: SUPABASE_URL en SUPABASE_ANON_KEY ontbreken in Vercel.'); return; }
+    if (!window.supabase) { showLogin('De Supabase-bibliotheek is niet geladen. Herlaad de pagina.'); return; }
+    let cfg = null;
+    try { const r = await fetch('/api/config', { cache: 'no-store' }); cfg = r.ok ? await r.json() : { error: 'status ' + r.status }; } catch (e) { cfg = { error: String(e.message || e) }; }
+    if (!cfg || cfg.error) { showLogin('De server antwoordt niet (' + (cfg && cfg.error) + '). Staat Deployment Protection uit?'); return; }
+    if (!cfg.url || !cfg.anon) { showLogin('De app is nog niet ingesteld: ' + (!cfg.url ? 'SUPABASE_URL' : 'SUPABASE_ANON_KEY') + ' ontbreekt in Vercel, of er is na het invullen niet opnieuw gedeployed.'); return; }
     sb = window.supabase.createClient(cfg.url, cfg.anon, { auth: { persistSession: true, autoRefreshToken: true } });
     const { data } = await sb.auth.getSession();
     session = data.session;
@@ -126,5 +129,5 @@
   };
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-  boot();
+  boot().catch(e => showLogin('De app kon niet starten: ' + (e && e.message ? e.message : e)));
 })();
