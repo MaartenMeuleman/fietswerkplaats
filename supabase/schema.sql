@@ -21,3 +21,18 @@ create policy "own docs" on public.docs
   for all to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
+
+-- Documents (purchase receipts, warranty papers): a private storage bucket, one folder per account.
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('documenten', 'documenten', false, 26214400)
+on conflict (id) do nothing;
+
+drop policy if exists "own documents read" on storage.objects;
+drop policy if exists "own documents write" on storage.objects;
+drop policy if exists "own documents delete" on storage.objects;
+create policy "own documents read" on storage.objects for select to authenticated
+  using (bucket_id = 'documenten' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "own documents write" on storage.objects for insert to authenticated
+  with check (bucket_id = 'documenten' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "own documents delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'documenten' and (storage.foldername(name))[1] = auth.uid()::text);

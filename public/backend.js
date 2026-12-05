@@ -123,6 +123,31 @@
       await refreshAll();
       return rows.length;
     },
+    docs: {
+      bucket: 'documenten',
+      dir(bike) { return `${session.user.id}/${bike}`; },
+      async list(bike) {
+        const { data, error } = await sb.storage.from(this.bucket).list(this.dir(bike), { limit: 200, sortBy: { column: 'created_at', order: 'desc' } });
+        if (error) throw error;
+        return (data || []).filter(f => f.id && !f.name.startsWith('.')).map(f => ({
+          path: `${this.dir(bike)}/${f.name}`, size: f.metadata?.size || 0, label: f.name.replace(/^\d{13}-/, '').replace(/_/g, ' ')
+        }));
+      },
+      async upload(bike, file) {
+        const safe = (file.name || 'document').normalize('NFKD').replace(/[^\w.\- ]+/g, '').replace(/\s+/g, '_').slice(-100) || 'document';
+        const { error } = await sb.storage.from(this.bucket).upload(`${this.dir(bike)}/${Date.now()}-${safe}`, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+        if (error) throw error;
+      },
+      async url(path) {
+        const { data, error } = await sb.storage.from(this.bucket).createSignedUrl(path, 300);
+        if (error) throw error;
+        return data.signedUrl;
+      },
+      async remove(path) {
+        const { error } = await sb.storage.from(this.bucket).remove([path]);
+        if (error) throw error;
+      }
+    },
     async logout() { await sb.auth.signOut(); location.reload(); }
   };
 
