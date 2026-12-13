@@ -2,7 +2,7 @@
    It offers the same small interface the app was written against
    (window.claude.use('db') and window.claude.use('sample')), so the app code stays the same. */
 (function () {
-  let sb = null, session = null, resolveReady;
+  let sb = null, session = null, resolveReady, shotOn = false;
   const ready = new Promise(r => (resolveReady = r));
   const listeners = [];
 
@@ -11,6 +11,7 @@
     let cfg = null;
     try { const r = await fetch('/api/config', { cache: 'no-store' }); cfg = r.ok ? await r.json() : { error: 'status ' + r.status }; } catch (e) { cfg = { error: String(e.message || e) }; }
     if (!cfg || cfg.error) { showLogin('De server antwoordt niet (' + (cfg && cfg.error) + '). Staat Deployment Protection uit?'); return; }
+    shotOn = !!cfg.shot;
     if (!cfg.url || !cfg.anon) { showLogin('De app is nog niet ingesteld: ' + (!cfg.url ? 'SUPABASE_URL' : 'SUPABASE_ANON_KEY') + ' ontbreekt in Vercel, of er is na het invullen niet opnieuw gedeployed.'); return; }
     sb = window.supabase.createClient(cfg.url, cfg.anon, { auth: { persistSession: true, autoRefreshToken: true } });
     const { data } = await sb.auth.getSession();
@@ -76,6 +77,11 @@
           const { error } = await sb.from('docs').upsert({ coll, id, data: obj, updated_at: new Date().toISOString() }, { onConflict: 'user_id,coll,id' });
           if (error) throw error;
           fire(coll).catch(() => {});
+        },
+        async delete() {
+          const { error } = await sb.from('docs').delete().eq('coll', coll).eq('id', id);
+          if (error) throw error;
+          fire(coll).catch(() => {});
         }
       };
     },
@@ -95,7 +101,7 @@
     return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
   }
   const sample = {
-    async limits() { return { images: { maxCount: 1 } }; },
+    async limits() { return shotOn ? { images: { maxCount: 1 } } : {}; },
     async json(prompt, opts = {}) {
       const img = Array.isArray(opts.images) ? opts.images[0] : opts.images;
       const body = { prompt, image: img ? await toB64(img) : null, mediaType: img?.type || 'image/jpeg' };
